@@ -41,7 +41,7 @@ CI (`.github/workflows/ci.yml`) verifies shape and consistency only:
 - The skill directory holds only Markdown files, and no executable files or symlinks exist in the repository.
 - `SKILL.md` passes the official `skills-ref` validator and is at most 250 lines.
 - Markdown links and inline-code reference names resolve, and every reference file is listed in `SKILL.md`.
-- The Skills CLI installs the skill and the installed copy is byte-identical to `skills/kanso/`.
+- The Skills CLI installs the skill and the installed copy is byte-identical to `skills/kanso/`, with no examples.
 - A keyword lint flags `curl`, `wget`, `sudo`, and pipe-to-shell text. This is a lint, not malware detection. It cannot judge whether instructions are safe, and an attacker can avoid it.
 
 None of these checks establish run-time security. The repository contains no test code and no evaluation results.

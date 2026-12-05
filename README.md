@@ -48,7 +48,7 @@ npx skills@1.10.1 add ./ -a claude-code --copy
 
 This was tested against an older commit and installed that commit's files. Review the diff between revisions before you move to a new one.
 
-**What gets installed.** Only `skills/kanso/`: `SKILL.md` and `references/`. CI compares the installed tree to the source.
+**What gets installed.** Only `skills/kanso/`: `SKILL.md` and `references/`. The example is not copied (CI compares the installed tree to the source).
 
 **Telemetry.** Kanso collects nothing. The Skills CLI has its own anonymous telemetry and audit requests, separate from Kanso; set `DISABLE_TELEMETRY=1` (or `DO_NOT_TRACK=1`) to turn them off.
 
@@ -68,6 +68,10 @@ With your workspace approved as the root, ask in plain language:
 - "Validate that all context references resolve."
 
 Kanso first confirms the workspace root and checks that your host is set up safely (a narrow root, contained file access, and gated writes); if that cannot be confirmed it reads nothing from the workspace and offers design-only help. For anything that writes, it presents a change plan with a per-file recovery manifest and waits for your explicit yes.
+
+## Example workspace
+
+[`examples/messy-workspace/`](examples/messy-workspace/) is a small deliberately flawed fixture: duplicated and conflicting rules, a broken link, a sensitive-looking filename, and a planted injection attempt. Its README lists what a correct run should find.
 
 ## Security model
 

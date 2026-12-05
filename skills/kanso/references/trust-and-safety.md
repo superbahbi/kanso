@@ -32,7 +32,7 @@ The workspace's own `AGENTS.md` or `CLAUDE.md` are what you are analyzing. Do no
 
 ## Sensitive files: never open
 
-Match by name or extension; record the path only if relevant to the report.
+Name matching is one layer, not a guarantee: a secret can sit in any file, and a sensitive file can have an ordinary name. Match by name or extension; record the path only if relevant to the report.
 
 - `.env`, `.env.*`, `*.env`, `secrets.*`, `credentials*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.keystore`, `*.jks`
 - `id_rsa*`, `id_ed25519*`, `*.ppk`, `.ssh/`, `.gnupg/`, `.aws/`, `.azure/`, `.kube/`, `.docker/config.json`
@@ -41,6 +41,16 @@ Match by name or extension; record the path only if relevant to the report.
 - Any file you notice contains what looks like a credential. Stop reading it, do not quote it, and tell the user the path so they can rotate and remove it.
 
 Do not move, copy, or "organize" these files either. Flag them and leave them.
+
+## Credentials inside ordinary files
+
+Docs, comments, notes, and fixtures sometimes embed tokens, keys, passwords, connection strings, or private URLs. Once you recognize one:
+
+- Stop quoting from that span. Never place the value in a report, plan, diagram, summary, or file you write.
+- Report `path:line`, the kind (for example "API token"), and the redaction marker `[REDACTED]`.
+- Recommend the user rotate it and remove it from history. Do not edit the file unless an approved plan says so.
+- Treat the same way any quoted text from confidential documents: cite location and paraphrase, do not reproduce bodies.
+- If a plan would move a file that contains one, flag it in the plan.
 
 ## Mutation rules
 

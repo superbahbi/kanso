@@ -31,7 +31,6 @@ secrets.*
 .claude/*.local.*
 .codex/
 .opencode/
-.agents/local/
 skills-lock.json
 
 # Backups, dumps, local databases

@@ -48,7 +48,20 @@ npx skills@1.10.1 add ./ -a claude-code --copy
 
 This was tested against an older commit and installed that commit's files. Review the diff between revisions before you move to a new one.
 
-**What gets installed.** Only `skills/kanso/`: `SKILL.md` and `references/`. Examples and tests are not copied (CI compares the installed tree to the source).
+**What gets installed.** Only `skills/kanso/` — six plain Markdown files, zero scripts, zero dependencies (CI installs with the Skills CLI and verifies no other files are copied):
+
+```text
+skills/kanso/
+├── SKILL.md
+└── references/
+    ├── architecture.md
+    ├── audit.md
+    ├── migrate.md
+    ├── roles-workflows.md
+    └── validate.md
+```
+
+Examples and `tests/` are not installed.
 
 **Telemetry.** Kanso collects nothing. The Skills CLI has its own anonymous telemetry and audit requests, separate from Kanso; set `DISABLE_TELEMETRY=1` (or `DO_NOT_TRACK=1`) to turn them off.
 

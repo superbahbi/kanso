@@ -41,7 +41,7 @@ jobs:
 
       - name: Skill structure, YAML frontmatter, links, and plain-text paths
         run: |
-          "$RUNNER_TEMP/venv/bin/python" -I tests/lint/check_skill.py skills/kanso README.md SECURITY.md CHANGELOG.md tests examples
+          "$RUNNER_TEMP/venv/bin/python" -I tests/lint/check_skill.py --stats --changelog CHANGELOG.md skills/kanso README.md SECURITY.md CHANGELOG.md tests examples
 
       - name: Official Agent Skills reference validator
         run: |

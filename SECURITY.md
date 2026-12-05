@@ -49,7 +49,7 @@ None of these checks establish run-time security. The lint tooling under `tests/
 ## Supply chain
 
 - GitHub Actions are pinned to full commit hashes, checkout credentials are not persisted, and the workflow token is read-only.
-- CI dev dependencies (PyYAML, click, strictyaml, `skills-ref` at a pinned commit, the Skills CLI at a pinned version) are installed in CI only and never shipped. Pinned action hashes and tool versions need manual updates; Dependabot is not enabled.
+- CI dev dependencies (PyYAML, click, strictyaml, `skills-ref` at a pinned commit, the Skills CLI at a pinned version) are installed in CI only and never shipped. Dependabot (`.github/dependabot.yml`) checks GitHub Actions weekly; CI Python and npm package pins need manual updates.
 - Repository settings were checked through the GitHub API on 2026-12-05: secret scanning and push protection are enabled. Private vulnerability reporting was disabled and was enabled during this review. Branch protection is not enabled.
 - Install from a specific commit when you can: see "Install" in the README.
 

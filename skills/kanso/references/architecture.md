@@ -37,7 +37,8 @@ Rules for routing:
 - Relative paths from the file that contains them, resolving inside the root.
 - One level of indirection where possible; deep chains hide context.
 - No cycles (A routes to B routes to A) unless one side is a mere "see also".
-- Tool-specific entry files (`CLAUDE.md`, `GEMINI.md`) should point at one shared file where the tool supports it, rather than duplicating it.
+- Tool-specific entry files (`CLAUDE.md`, `GEMINI.md`) should point at one shared file (for example an `@` import of `AGENTS.md` or a one-line route) where the tool supports it, rather than duplicating it.
+- Prefer path-scoped or glob-scoped rules (such as `.claude/rules/` or `.cursor/rules/`) for directory-specific conventions when the host supports them, so domain rules load automatically only when editing matching paths instead of bloating the root file.
 
 ## Designing a proposal
 

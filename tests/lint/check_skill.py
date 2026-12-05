@@ -3,9 +3,10 @@
 This checks shape and consistency. It is not a security scanner: it cannot
 tell whether instructions are safe, and keyword matches are only a lint.
 
-Usage: python3 check_skill.py SKILL_DIR [EXTRA_MARKDOWN_FILE ...]
-Extra files get Markdown-link checks only.
+Usage: python3 check_skill.py [--stats] [--changelog PATH] SKILL_DIR [EXTRA_MARKDOWN_FILE ...]
+Extra files get Markdown-link and local <img> checks only.
 """
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -16,9 +17,12 @@ NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 ALLOWED_KEYS = {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
 WELL_KNOWN = {"AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md", "CONTRIBUTING.md", "SECURITY.md"}
 MAX_SKILL_LINES = 250
+MAX_REF_LINES = 250
 FENCE_RE = re.compile(r"^(```|~~~).*?^\1[^\n]*$", re.S | re.M)
 MD_LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
+IMG_SRC_RE = re.compile(r"<img\b[^>]*\bsrc=[\"']([^\"']+)[\"']", re.I)
 TICK_RE = re.compile(r"`([^`\n]+)`")
+CHANGELOG_VER_RE = re.compile(r"^##\s+([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\b", re.M)
 LINT_WORDS_RE = re.compile(r"(^|[^a-z])(curl|wget|sudo)([^a-z]|$)|\|\s*(ba)?sh\b", re.I | re.M)
 
 
@@ -77,8 +81,9 @@ def resolve_inside(base, target, root):
 
 def check_markdown_links(md, root):
     errors = []
-    text = strip_fences(md.read_text(encoding="utf-8"))
-    for target in MD_LINK_RE.findall(text):
+    text = TICK_RE.sub("", strip_fences(md.read_text(encoding="utf-8")))
+    targets = MD_LINK_RE.findall(text) + IMG_SRC_RE.findall(text)
+    for target in targets:
         if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("#"):
             continue
         rel = target.split("#", 1)[0]
@@ -146,6 +151,8 @@ def check_skill(skill_dir):
     errors += check_frontmatter(skill_dir, text)
     refs = sorted(refs_dir.glob("*.md")) if refs_dir.is_dir() else []
     for ref in refs:
+        if len(ref.read_text(encoding="utf-8").splitlines()) > MAX_REF_LINES:
+            errors.append("reference exceeds %d lines: %s" % (MAX_REF_LINES, ref.name))
         pat = r"(?<![A-Za-z0-9._-])%s(?![A-Za-z0-9._-])" % re.escape(ref.name)
         if not re.search(pat, text):
             errors.append("reference not listed in SKILL.md: %s" % ref.name)
@@ -158,18 +165,71 @@ def check_skill(skill_dir):
     return errors
 
 
+def check_changelog_version(skill_dir, changelog_path):
+    skill_md = Path(skill_dir) / "SKILL.md"
+    if not skill_md.is_file():
+        return []
+    try:
+        fm = parse_frontmatter(skill_md.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    meta = fm.get("metadata")
+    version = meta.get("version") if isinstance(meta, dict) else None
+    if not isinstance(version, str):
+        return []
+    changelog = Path(changelog_path)
+    if not changelog.is_file():
+        return ["changelog not found: %s" % changelog]
+    m = CHANGELOG_VER_RE.search(changelog.read_text(encoding="utf-8"))
+    if not m:
+        return ["changelog has no version heading: %s" % changelog]
+    if m.group(1) != version:
+        return ["version mismatch: SKILL.md metadata.version %r != %s top heading %r" % (version, changelog, m.group(1))]
+    return []
+
+
+def skill_stats(skill_dir):
+    skill_dir = Path(skill_dir)
+    rows = []
+    total_bytes = 0
+    total_lines = 0
+    files = sorted(
+        [p for p in skill_dir.rglob("*.md") if not p.is_symlink() and p.is_file()],
+        key=lambda p: (0 if p.name == "SKILL.md" else 1, str(p)),
+    )
+    for path in files:
+        raw = path.read_bytes()
+        nbytes = len(raw)
+        nlines = len(raw.decode("utf-8").splitlines())
+        total_bytes += nbytes
+        total_lines += nlines
+        rows.append((str(path.relative_to(skill_dir)), nlines, nbytes, round(nbytes / 4)))
+    return rows, total_lines, total_bytes, round(total_bytes / 4)
+
+
 def main(argv):
-    if not argv:
-        print(__doc__)
-        return 2
-    skill_dir = Path(argv[0])
+    parser = argparse.ArgumentParser(description="Structural lint for the Kanso skill.")
+    parser.add_argument("--stats", action="store_true", help="Print file line/byte/estimated-token stats.")
+    parser.add_argument("--changelog", help="Verify SKILL.md metadata.version matches the top heading in CHANGELOG.")
+    parser.add_argument("skill_dir", help="Path to the skill directory.")
+    parser.add_argument("extra", nargs="*", help="Extra Markdown files or directories to link-check.")
+    args = parser.parse_args(argv)
+
+    skill_dir = Path(args.skill_dir)
     errors = check_skill(skill_dir)
-    for extra in argv[1:]:
+    if args.changelog:
+        errors += check_changelog_version(skill_dir, args.changelog)
+    for extra in args.extra:
         extra = Path(extra)
         root = find_repo_root(extra)
         files = sorted(extra.rglob("*.md")) if extra.is_dir() else [extra]
         for md in files:
             errors += check_markdown_links(md, root)
+    if args.stats and skill_dir.is_dir():
+        rows, tlines, tbytes, ttok = skill_stats(skill_dir)
+        for rel, nlines, nbytes, ntok in rows:
+            print("STATS %-32s %4d lines %6d bytes ~%4d tokens (est)" % (rel, nlines, nbytes, ntok))
+        print("STATS %-32s %4d lines %6d bytes ~%4d tokens (est)" % ("TOTAL", tlines, tbytes, ttok))
     for err in errors:
         print("FAIL", err)
     print("%d problem(s)" % len(errors))

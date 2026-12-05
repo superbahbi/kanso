@@ -114,6 +114,40 @@ class LintTests(unittest.TestCase):
         body = GOOD.replace("a.md", "extra.md")
         self.assert_fails("not listed", skill=body, refs={"extra.md": "#\n", "a.md": "#\n"})
 
+    def test_reference_too_many_lines(self):
+        self.assert_fails("reference exceeds", refs={"a.md": "# A\n" + "\n" * 260})
+
+    def test_markdown_link_in_inline_code_ignored(self):
+        body = GOOD + "Literal example: `[x](references/missing.md)`.\n"
+        self.assertEqual(self.run_check(skill=body), [])
+
+    def test_broken_html_img_src_flagged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            md = root / "README.md"
+            md.write_text('<img src="assets/missing.svg" alt="">\n', encoding="utf-8")
+            errors = check_skill.check_markdown_links(md, root)
+        self.assertTrue(any("broken link" in e for e in errors), errors)
+
+    def test_changelog_version_match_and_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make(tmp, skill=GOOD.replace('version: "1"', 'version: "0.2.0"'))
+            cl = Path(tmp) / "CHANGELOG.md"
+            cl.write_text("# Changelog\n\n## 0.2.0 (unreleased)\n", encoding="utf-8")
+            self.assertEqual(check_skill.check_changelog_version(root, cl), [])
+            cl.write_text("# Changelog\n\n## 0.1.0\n", encoding="utf-8")
+            errors = check_skill.check_changelog_version(root, cl)
+            self.assertTrue(any("version mismatch" in e for e in errors), errors)
+
+    def test_skill_stats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make(tmp)
+            rows, tlines, tbytes, ttok = check_skill.skill_stats(root)
+        self.assertEqual([r[0] for r in rows], ["SKILL.md", "references/a.md"])
+        self.assertEqual(tbytes, sum(r[2] for r in rows))
+        self.assertGreater(tlines, 0)
+        self.assertEqual(ttok, round(tbytes / 4))
+
 
 if __name__ == "__main__":
     unittest.main()

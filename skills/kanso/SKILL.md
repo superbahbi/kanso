@@ -1,6 +1,6 @@
 ---
 name: kanso
-description: Design, audit, validate, organize, and optimize hierarchical context architectures (AGENTS.md, CLAUDE.md, rules, skills, docs, role and workflow definitions) for software projects. Use when the user asks to audit or slim down agent instructions, reduce context or token usage, design a context hierarchy, define agent roles or stage-by-stage workflows, or reorganize a messy workspace's agent-facing files. Read-only unless the user approves a change plan.
+description: Design, audit, validate, organize, and optimize hierarchical context architectures (AGENTS.md, CLAUDE.md, GEMINI.md, .cursor/rules, .claude/rules, skills, docs, role and workflow definitions) for software projects. Use when the user asks to audit, clean up, deduplicate, consolidate, or slim down agent instructions, resolve conflicting rules, validate context links, reduce context or token usage, design a context hierarchy, define agent roles or stage-by-stage workflows, or reorganize a messy workspace's agent-facing files. Read-only unless the user approves a change plan.
 license: MIT
 compatibility: Pure markdown skill. No scripts, network access, or dependencies. Relies on the host agent's file tools and permissions.
 metadata:
@@ -34,7 +34,7 @@ Before reading the workspace, check what you can observe and ask the user about 
 | No surprise execution | The host prompts for shell commands, or you need no shell beyond the permitted commands in rule 6 |
 
 - **All confirmed:** every mode is available.
-- **Anything not confirmed:** do not discover or read the workspace. Work only on content the user pastes or names file by file (never a sensitive file), or do design-only work from the user's description. No writes. Say what was missing and how to fix it (narrow the root, enable write prompts).
+- **Anything not confirmed:** do not discover or read the workspace. Ask for all unconfirmed items in one brief checklist so the user can confirm in a single reply, and say how to fix any gap (narrow the root, enable write prompts). Meanwhile, work only on content the user pastes or names file by file (never a sensitive file), or do design-only work from the user's description. No writes.
 
 ## Rules (always apply)
 

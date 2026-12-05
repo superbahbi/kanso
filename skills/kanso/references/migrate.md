@@ -20,7 +20,7 @@ Affected means any file the plan creates over, modifies, moves, removes, or rewr
 
 A clean `git status` does not prove files are backed up: ignored files are hidden from it, untracked files are not in any commit, and nested repositories are separate histories. Check each file individually.
 
-Verify a backup by comparing it to the original (content hash if the host can compute one, else size plus a full re-read). Do not create commits, stashes, or branches; ask the user to run any Git write commands themselves.
+Verify a backup by comparing it to the original (content hash if the host can compute one, else size plus a full re-read). Prefer placing backups under `.kanso-backup/<timestamp>/` inside the root (listed explicitly as created paths in the plan, and gitignored where possible). Never auto-delete backups after applying; include cleanup instructions in the report so the user decides when to remove them. Do not create commits, stashes, or branches; ask the user to run any Git write commands themselves.
 
 ## 3. Change plan (present, then wait)
 

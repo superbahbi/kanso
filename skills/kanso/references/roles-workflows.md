@@ -93,3 +93,9 @@ Never place document bodies, secrets, or quotes in node labels.
 - No stage is unreachable; no unintended cycle.
 - Every handoff names its trigger condition.
 - Each role loads only what it needs.
+
+## Anti-patterns to avoid
+
+- **Overlapping write ownership:** two roles editing the same artifacts with no clear handoff.
+- **Unverifiable completion:** "done when" phrased as judgment ("looks clean") instead of observable files or checks.
+- **Context bloat per role:** telling every role to load the whole repository instead of only its inputs.

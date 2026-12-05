@@ -7,7 +7,7 @@ Design proposals never modify the workspace. Adapt to what exists.
 - **Route, don't dump.** A parent file says where to look and when; the child holds the detail. The agent loads a child only when the task needs it.
 - **One home per fact.** Every rule lives in exactly one file. Others link.
 - **Scope matches relevance.** The more specific the task, the deeper the file.
-- **Source and tools over prose.** If code, config, or a check expresses it, do not restate it.
+- **Source and tools over prose.** If code, config, or a check expresses it, do not restate it, unless a short pointer saves the agent real discovery effort or prevents a likely mistake (for example which of several entry points or commands is canonical).
 - **Small always-loaded set.** Everything loaded on every task must earn its tokens.
 
 ## Layers (use only the ones that pay off)

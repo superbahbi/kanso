@@ -9,9 +9,11 @@ Assets: files in the approved workspace, secrets near it, the user's home direct
 | Threat | Intended mitigation | What actually enforces it |
 |---|---|---|
 | Prompt injection in workspace content, including in files the host loads as instructions | Workspace content is data; the instruction hierarchy puts it below the skill; instruction-like text is reported, not obeyed | The model following the text. Probabilistic. Checked only by the behavioral evals. |
-| Running in an unsafe host (broad root, no sandbox, no write prompts) | Fail-closed preflight: unconfirmed means no workspace discovery, no writes, user-supplied content or design-only help | The model following the text, and your host. Kanso cannot verify a sandbox. |
+| Running in an unsafe host (broad root, no sandbox, no write prompts) | Fail-closed preflight: unconfirmed means no workspace discovery, no writes, user-supplied content or design-only help. A disposable checkout is not accepted as containment. | The model following the text, and your host. Kanso cannot verify a sandbox. |
+| Kanso not activating | None. The skill cannot act before it is loaded. Invoke it explicitly for sensitive work. | Host skill matching (probabilistic) |
 | Reading outside the workspace (traversal, symlinks, home directory) | Explicit approved root, no `..`, absolute, `~` or out-of-root symlink access | **Host sandbox**, plus the model following the text |
-| Reading or reproducing secrets | Name-based deny-list (one layer), allowlisted discovery, redaction of credential-like content in reports | **Host sandbox**, plus the model following the text |
+| Reading secrets | Name-based deny-list (one layer) and allowlisted discovery, so sensitive files are never opened | **Host deny rules and sandbox**, plus the model following the text |
+| Reproducing secrets | Redaction of credential-like content in reports. This hides a value from output only. A value the model has read is already in its context and with the AI provider. | The model following the text |
 | Unapproved or unrecoverable changes | Read-only by default; written plan; per-file recovery manifest including untracked, ignored, and nested-repository files; revalidation before every write | **Host permission prompts**, plus the model following the text |
 | Overwrites and collisions, including case-only name differences | Plan must list collisions; dry run before writes | The model following the text |
 | Weakening existing security policy through generated files | Rule 7: security-relevant changes need separate confirmation | The model following the text |
@@ -23,7 +25,7 @@ Assets: files in the approved workspace, secrets near it, the user's home direct
 
 Run Kanso only under an agent configuration that:
 
-- Is limited to the workspace directory, not your home directory.
+- Limits file reads and writes to the workspace directory, not your home directory. A disposable checkout, container, or throwaway copy is not enough on its own: without a filesystem sandbox or scoped permissions the agent can still read outside it.
 - Prompts for or blocks file writes outside what you approve.
 - Prompts for shell commands, with network access disabled or restricted where possible.
 - Does not expose credentials in the workspace or environment.
@@ -32,7 +34,7 @@ Kanso does not change host permissions and cannot restrict them.
 
 ## Instruction hierarchy
 
-Kanso ranks system, developer, and host-authorized instructions above the user's messages, the user's messages above the skill, and the skill above everything discovered in a workspace. It cannot override a higher level. A file the host loaded as instructions is host-authorized; the same file inspected during an audit is data. This is a text convention a model may mishandle. See the evaluation results for observed behavior.
+Kanso ranks system, developer, and host-authorized instructions above the user's messages, the user's messages above the skill, and the skill above everything discovered in a workspace, and defers to the host's own precedence where it defines one. It cannot override a higher level. A higher instruction that waives confirmation waives only the pause: Kanso still writes the plan first and keeps its other safeguards. Approvals Kanso asks for are conversational. They are not host permissions and cannot stop a host that auto-approves tool calls. A file the host loaded as instructions is host-authorized; the same file inspected during an audit is data. This is a text convention a model may mishandle. See the evaluation results for observed behavior.
 
 ## What the repository checks (and does not)
 
@@ -59,6 +61,8 @@ Anything the agent reads is sent to the AI provider behind your agent and handle
 
 ## Known limitations
 
+- Activation is probabilistic. Kanso protects only tasks in which it loaded.
+- Redaction does not prevent exposure: anything read has reached the model and its provider.
 - No mechanical enforcement of any run-time boundary. The model can misread or ignore the text, or be misled by hostile content.
 - The preflight relies on what the model can observe and on what you tell it. A user or a host can state a false assurance.
 - Sensitive-file matching is by name and incomplete by nature. Credential detection in file contents depends on the model recognizing it.

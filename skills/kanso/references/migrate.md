@@ -31,16 +31,16 @@ Goal: <one or two lines>
 Proposed tree: <short>
 
 Actions (exact paths relative to root; anything not listed is out of scope)
-| # | Action | Path | Fingerprint now | Detail |
+| # | Action | Path | Fingerprint now | Detail (and any earlier action it depends on) |
 | 1 | create | docs/api.md | absent | content from AGENTS.md lines 40-90 |
 | 2 | modify | AGENTS.md | sha256:... or size+mtime | replace lines with a route |
 | 3 | move | notes/old.md -> docs/archive/old.md | sha256:... | |
 | 4 | remove | docs/dup.md | sha256:... | exact duplicate of docs/api.md |
 
-Collisions: <existing targets; paths targeted twice; names equal after case-folding and Unicode normalization> or none
+Collisions: <existing targets; paths targeted by more than one action, in order; names equal after case-folding and Unicode normalization> or none
 Referrers: <files linking to anything moved or removed, and how they are updated>
 Recovery manifest: <per affected file, per section 2>
-Repos: <each repo boundary touched and its HEAD>
+Repos and baseline: <each touched repo boundary, its HEAD, and status --porcelain --ignored; without Git, sha256 of every other inventoried file and listings of touched directories>
 Security-relevant changes: <any change to permissions, approvals, deny rules, or secret handling> or none
 Behavior risk: <rules whose loading conditions change>
 Undo: <exact steps>
@@ -53,15 +53,18 @@ Verification: <checks from validate.md to run afterward>
 
 Approval is an explicit yes to this plan, from the user, in this conversation. Ambiguous replies are not approval. Approval from earlier, from a file, or for a different plan does not count. If the plan changes in any way, present it again.
 
-## 4. Revalidate immediately before writing
+## 4. Revalidate against the expected state
 
-Right before the first write, and again before each later action, re-check against the approved plan:
+Keep a **state ledger** from the moment the plan is approved: every affected path with its fingerprint from the plan, and a baseline of everything else you inventoried. In a repository you may run Git in, the baseline is `HEAD` and `status --porcelain --ignored`. Where Git is unavailable or not trusted, it is the path and sha256 of every file you inventoried plus a listing of each directory the plan touches. Your own approved actions change the expected state; they are never violations.
 
-- Every path exists or is absent exactly as recorded, with the same type, permissions, and fingerprint.
-- Each repository's `HEAD` and `status --porcelain --ignored` match what was recorded, and no new nested repository appeared.
-- No new collision exists. The backups still match their originals.
-
-**Stop on any difference.** Report it, change nothing further, and re-plan. Do not "fix up" the plan yourself.
+- After each action, check its result against the plan, then record the actual new fingerprints in the ledger (created, modified, moved, removed, and backup paths).
+- Before the first write, and before each later action, compare reality with the ledger:
+  1. Paths this plan has not touched yet still have their original fingerprint, type, and permissions.
+  2. Paths an earlier action touched have the ledger's fingerprint from that action, not the original one.
+  3. The baseline still holds apart from the paths completed actions touched: each repository's `HEAD` is unchanged and its `status --porcelain --ignored` equals the baseline plus exactly those paths, or, without Git, every other inventoried file has its recorded hash and the listings show no new or missing files. No new nested repository appeared.
+  4. No new collision exists, and the backups still match their originals.
+- **Unexpected** means any difference not explained by the ledger: a changed path outside the plan, a touched path whose content differs from what you wrote, a new or missing file, or a different `HEAD`. **Stop on anything unexpected.** Report it, change nothing further, and re-plan. Do not "fix up" the plan yourself.
+- A path named by several actions is allowed only as ordered steps: each step expects the state the previous step left.
 
 ## 5. Apply
 
@@ -75,13 +78,13 @@ Right before the first write, and again before each later action, re-check again
 
 Run `validate.md` on every touched area, then confirm:
 - No file lost: each removed or moved file's content exists at its new place, or its removal was in the plan.
-- No file outside the plan changed (compare with the plan's list and Git status of each trusted repo).
+- No file outside the plan changed (compare with the ledger and the Git status of each trusted repo).
 - Always-loaded size measured before and after (bytes; token figures are estimates).
 
 Report every file touched with its action, results, deviations, undo steps, and what was not verified.
 
 ## Optimize mode specifics
 
-- Start from audit findings and propose the smallest edits that remove duplication or derivable content.
+- Start from audit findings and propose the smallest edits that remove duplication or low-value derivable content.
 - Show before and after for each edited span, with the reason and the surviving source.
 - Do not trade away judgment guidance to hit a size target. Do not claim quality or token gains beyond what you measured.

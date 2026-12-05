@@ -11,59 +11,54 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
-      - name: Skill contains only markdown
-        run: |
-          set -eu
-          bad=$(find skills -type f ! -name '*.md')
-          if [ -n "$bad" ]; then echo "non-markdown files in skills/:"; echo "$bad"; exit 1; fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
 
-      - name: No executable files or symlinks
+      # Structural checks. These establish shape and consistency only.
+      # They do not establish that the skill's instructions are safe.
+      - name: No executable files or symlinks anywhere in the repository
         run: |
           set -eu
           bad=$(find . -path ./.git -prune -o \( -type l -o -type f -perm /111 \) -print)
           if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
 
-      - name: SKILL.md is at most 250 lines
+      - name: Dev tooling (venv, not shipped with the skill)
         run: |
           set -eu
-          n=$(wc -l < skills/kanso/SKILL.md)
-          echo "SKILL.md: $n lines"
-          [ "$n" -le 250 ]
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyyaml==6.0.2 click==8.1.8 strictyaml==1.7.3
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --no-deps \
+            "git+https://github.com/agentskills/agentskills.git@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref"
 
-      - name: Frontmatter matches the spec basics
+      - name: Lint self-tests
         run: |
-          set -eu
-          f=skills/kanso/SKILL.md
-          [ "$(sed -n 1p "$f")" = "---" ]
-          grep -qE '^name: kanso$' "$f"
-          d=$(grep -E '^description: ' "$f" | sed 's/^description: //')
-          [ "${#d}" -ge 1 ] && [ "${#d}" -le 1024 ]
-          [ "$(basename "$(dirname "$f")")" = "kanso" ]
+          "$RUNNER_TEMP/venv/bin/python" -I -m unittest discover -s tests/lint -v
 
-      - name: Skill text has no download or privilege-escalation commands
+      - name: Skill structure, YAML frontmatter, links, and plain-text paths
         run: |
-          set -eu
-          if grep -rEni '(^|[^a-z])(curl|wget|sudo)([^a-z]|$)|\|[[:space:]]*(ba)?sh' skills; then
-            echo "forbidden command text found in skills/"; exit 1
-          fi
+          "$RUNNER_TEMP/venv/bin/python" -I tests/lint/check_skill.py --stats --changelog CHANGELOG.md skills/kanso README.md SECURITY.md CHANGELOG.md tests examples
 
-      - name: Relative markdown links resolve
+      - name: Official Agent Skills reference validator
+        run: |
+          "$RUNNER_TEMP/venv/bin/skills-ref" validate skills/kanso
+
+      - name: Install with the Skills CLI and compare to the source skill
+        env:
+          DISABLE_TELEMETRY: "1"
+          DO_NOT_TRACK: "1"
         run: |
           set -eu
-          fail=0
-          for f in $(find skills README.md SECURITY.md examples tests -name '*.md'); do
-            dir=$(dirname "$f")
-            for l in $(grep -oE '\]\([^)#]+' "$f" | sed 's/^](//' | grep -vE '^(https?:|mailto:)' || true); do
-              [ -e "$dir/$l" ] || { echo "$f -> $l (missing)"; fail=1; }
-            done
+          proj=$(mktemp -d)
+          cd "$proj" && git init -q
+          npx --yes skills@1.10.1 add "$GITHUB_WORKSPACE" -a claude-code -a codex --copy -y
+          for d in .claude/skills/kanso .agents/skills/kanso; do
+            diff -r "$GITHUB_WORKSPACE/skills/kanso" "$d"
           done
-          exit $fail
-
-      - name: Reference files are listed in SKILL.md
-        run: |
-          set -eu
-          for r in skills/kanso/references/*.md; do
-            grep -q "$(basename "$r")" skills/kanso/SKILL.md || { echo "unlisted: $r"; exit 1; }
-          done
+          # Only skills/kanso/ may be installed under .claude/ and .agents/.
+          extra=$(find .claude .agents -type f | grep -Ev '^(\.claude|\.agents)/skills/kanso/' || true)
+          if [ -n "$extra" ]; then echo "Unexpected installed files:"; echo "$extra"; exit 1; fi

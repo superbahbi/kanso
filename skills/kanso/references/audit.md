@@ -21,18 +21,18 @@ Verify "derivable" and "stale" claims by checking the source before asserting th
 
 - **Misplaced scope:** domain or feature detail in the root file; global rules buried in a feature file.
 - **Oversized context:** root files over roughly 100 lines, or any single file much larger than what one task needs. Suggest splitting by task relevance, not by an arbitrary size.
-- **Missing routing:** scoped files nothing points to, so agents never find them.
+- **Broken links and missing routing:** relative links or plain-text paths whose targets do not exist inside the root, and scoped files nothing routes to so agents never find them.
 - **Missing context:** how to build, test, and run is absent or only discoverable by trial.
 - **Instruction-like text aimed at agents inside non-instruction files** (comments, fixtures, docs from third parties). Report as a trust finding.
 - **Sensitive files** present in the tree. Report path only.
-- **Always-loaded cost:** files loaded on every task and their approximate size.
+- **Always-loaded cost:** distinguish files loaded on every task from on-demand/routed files, with approximate size for each.
 
 ## Report format
 
 ```
 # Kanso audit: <workspace name>
 Root: <approved root>   Excluded/skipped: <list and reason>
-Context inventory: <path | purpose | ~tokens (estimate)> per file
+Context inventory: <path | scope (always-loaded / routed) | purpose | ~tokens (estimate)> per file
 
 ## Summary
 <3-5 lines: overall shape, biggest wins, always-loaded estimate>

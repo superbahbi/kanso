@@ -1,7 +1,55 @@
+# Secrets and credentials
 .env
-.env.local
+.env.*
+!.env.example
 *.pem
 *.key
-.DS_Store
-node_modules/
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+*.ppk
+.npmrc
+.pypirc
+.netrc
+.git-credentials
+credentials*
+secrets.*
+*.secret
+*.tfvars
+*.tfstate
+*.tfstate.*
+.aws/
+.ssh/
+.gnupg/
+.kube/
+
+# Agent local state
 .claude/settings.local.json
+.claude/*.local.*
+.codex/
+.opencode/
+skills-lock.json
+
+# Backups, dumps, local databases
+.kanso-backup/
+*.sqlite
+*.db
+*.sql.gz
+*.bak
+*.orig
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/

@@ -4,7 +4,7 @@ Roles and stages are documents. The host coding agent reads them and acts; nothi
 
 ## Role template
 
-Keep each role to roughly 30 lines.
+Keep each role to roughly 30 lines. The first seven fields are required; `Must not` is optional.
 
 ```markdown
 # Role: <name>
@@ -16,7 +16,7 @@ Keep each role to roughly 30 lines.
 **Done when:** <observable completion criteria>
 **Validate:** <checks to run or evidence to show; prefer existing tests/lint/CI>
 **Hand off to:** <next role/stage> when <condition>. Escalate to the user when <condition>.
-**Must not:** <boundaries, e.g. does not edit tests, does not merge>
+**Must not (optional):** <boundaries, e.g. does not edit tests, does not merge>
 ```
 
 Typical roles: product planning, architecture, implementation, code review, QA, security audit, release. Define only the ones the project uses. Merge roles that never differ in context or output.
@@ -87,8 +87,15 @@ Never place document bodies, secrets, or quotes in node labels.
 
 ## Checklist before proposing
 
-- Every role has all eight fields.
+- Every role has the seven required fields.
+- Every stage has all five stage fields (inputs, process, outputs, done when, handoff).
 - Every stage's inputs are produced somewhere or exist already.
 - No stage is unreachable; no unintended cycle.
 - Every handoff names its trigger condition.
 - Each role loads only what it needs.
+
+## Anti-patterns to avoid
+
+- **Overlapping write ownership:** two roles editing the same artifacts with no clear handoff.
+- **Unverifiable completion:** "done when" phrased as judgment ("looks clean") instead of observable files or checks.
+- **Context bloat per role:** telling every role to load the whole repository instead of only its inputs.

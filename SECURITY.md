@@ -15,7 +15,7 @@ Assets: files in the approved workspace, secrets near it, the user's home direct
 | Unapproved or unrecoverable changes | Read-only by default; written plan; per-file recovery manifest including untracked, ignored, and nested-repository files; revalidation before every write | **Host permission prompts**, plus the model following the text |
 | Overwrites and collisions, including case-only name differences | Plan must list collisions; dry run before writes | The model following the text |
 | Weakening existing security policy through generated files | Rule 7: security-relevant changes need separate confirmation | The model following the text |
-| Code execution through Git configuration | Git only in trusted repositories, with `core.fsmonitor=false`, read-only subcommands only | Instructions only. Not a complete defense. |
+| Code execution through Git configuration | Git only in trusted repositories, with `--no-pager` and `core.fsmonitor=false`, read-only subcommands only | Instructions only. Not a complete defense. |
 | Exfiltration | The skill uses no network | **Host network policy** |
 | Malicious update of the skill | The skill has no updater. Install from a verified commit and review diffs. | Your install process |
 

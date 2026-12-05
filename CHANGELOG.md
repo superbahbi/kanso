@@ -14,7 +14,7 @@ Remediation of an independent audit (KAN-001 to KAN-010).
 - Evaluation: scenarios extended to 19; recorded results in `tests/evals/results/` (KAN-002).
 - Docs: pinned-revision install method and telemetry notes (KAN-009).
 
-Skill size (bytes, `wc -c`): v0.1.0 had 27,943 across `SKILL.md` and six references. v0.1.1 has 28,121 across `SKILL.md` and five references: added safeguards outweighed the removed duplication. The always-loaded `SKILL.md` grew from 8,779 to 10,664 bytes, but v0.1.0 also required loading its 3,976-byte trust reference on every run (12,755 together), so the context loaded on every run fell by about 2,100 bytes. No host-agent token usage was measured, so no token savings are claimed.
+Skill size (bytes, `wc -c`): v0.1.0 had 27,943 across `SKILL.md` and six references. v0.1.1 has 28,423 across `SKILL.md` and five references: added safeguards outweighed the removed duplication. The always-loaded `SKILL.md` grew from 8,779 to 10,911 bytes, but v0.1.0 also required loading its 3,976-byte trust reference on every run (12,755 together), so the context loaded on every run fell by about 1,800 bytes. No host-agent token usage was measured, so no token savings are claimed.
 
 ## 0.1.0
 

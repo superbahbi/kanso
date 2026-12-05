@@ -94,6 +94,26 @@ class LintTests(unittest.TestCase):
     def test_lint_keyword_flagged(self):
         self.assert_fails("lint keyword", skill=GOOD + "run curl now\n")
 
+    def test_extra_markdown_in_skill_root_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make(tmp)
+            (root / "extra.md").write_text("# Extra\nrun curl now\n")
+            errors = check_skill.check_skill(root)
+        self.assertTrue(any("unexpected file" in e for e in errors), errors)
+        self.assertTrue(any("lint keyword" in e for e in errors), errors)
+
+    def test_unexpected_subdir_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make(tmp)
+            (root / "sub").mkdir()
+            (root / "sub" / "x.md").write_text("# X\n")
+            errors = check_skill.check_skill(root)
+        self.assertTrue(any("unexpected directory" in e for e in errors), errors)
+
+    def test_unlisted_reference_substring_not_matched(self):
+        body = GOOD.replace("a.md", "extra.md")
+        self.assert_fails("not listed", skill=body, refs={"extra.md": "#\n", "a.md": "#\n"})
+
 
 if __name__ == "__main__":
     unittest.main()

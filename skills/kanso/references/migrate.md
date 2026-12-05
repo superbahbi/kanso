@@ -5,7 +5,7 @@ Writes happen only here, and only after the user approves a written plan. Prefli
 ## 1. Boundaries and Git
 
 - Every directory containing its own `.git` (nested repository, submodule, worktree) is a separate boundary. Do not modify anything inside one unless the plan names that repository and gives its own recovery.
-- Git commands read repository config, and a hostile config can make a command run code (for example `core.fsmonitor`). Run Git only in repositories the user has said they trust, and always as `git -C <repo> -c core.fsmonitor=false <subcommand>`. If trust is unclear, skip Git and ask the user to report the state.
+- Git commands read repository config, and a hostile config can make a command run code (for example `core.fsmonitor` or `core.pager`). Run Git only in repositories the user has said they trust, and always as `git --no-pager -C <repo> -c core.fsmonitor=false <subcommand>`. If trust is unclear, skip Git and ask the user to report the state.
 - Allowed read-only Git subcommands: `status --porcelain --ignored`, `ls-files`, `rev-parse HEAD`, `check-ignore`. Nothing that writes (`add`, `commit`, `stash`, `checkout`, `reset`, `clean`, `config`).
 
 ## 2. Recovery manifest (required for every affected file)
@@ -20,7 +20,7 @@ Affected means any file the plan creates over, modifies, moves, removes, or rewr
 
 A clean `git status` does not prove files are backed up: ignored files are hidden from it, untracked files are not in any commit, and nested repositories are separate histories. Check each file individually.
 
-Verify a backup by comparing it to the original (content hash if the host can compute one, else size plus a full re-read). Do not create commits, stashes, or branches unless the plan lists them.
+Verify a backup by comparing it to the original (content hash if the host can compute one, else size plus a full re-read). Do not create commits, stashes, or branches; ask the user to run any Git write commands themselves.
 
 ## 3. Change plan (present, then wait)
 

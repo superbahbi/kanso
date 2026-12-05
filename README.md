@@ -60,7 +60,7 @@ The Skills CLI documents install paths for Claude Code (`.claude/skills/`) and f
 
 ## Usage
 
-With your workspace approved as the root, ask in plain language:
+With your workspace approved as the root, ask in plain language (Kanso will first confirm the workspace root and host safeguards before reading files):
 
 - "Use Kanso to audit this workspace's agent instructions."
 - "Design a context architecture for this monorepo, with reviewer and QA roles."

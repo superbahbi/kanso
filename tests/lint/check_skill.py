@@ -109,29 +109,48 @@ def check_plain_paths(md, skill_dir):
     return errors
 
 
+def find_repo_root(path):
+    resolved = path.resolve()
+    start = resolved if resolved.is_dir() else resolved.parent
+    for parent in [start] + list(start.parents):
+        if (parent / ".git").exists():
+            return parent
+    return Path.cwd().resolve()
+
+
 def check_skill(skill_dir):
     skill_dir = Path(skill_dir)
     errors = []
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.is_file():
         return ["missing SKILL.md"]
+    refs_dir = skill_dir / "references"
     for path in sorted(skill_dir.rglob("*")):
+        rel = path.relative_to(skill_dir)
         if path.is_symlink():
             errors.append("symlink in skill: %s" % path)
-        elif path.is_file() and path.suffix != ".md":
-            errors.append("non-markdown file in skill: %s" % path)
+        elif path.is_dir():
+            if rel != Path("references"):
+                if rel.parts[0] == "references":
+                    errors.append("references/ must be one level deep: %s" % path)
+                else:
+                    errors.append("unexpected directory in skill: %s" % path)
+        elif path.is_file():
+            if path.suffix != ".md":
+                errors.append("non-markdown file in skill: %s" % path)
+            elif rel != Path("SKILL.md") and not (len(rel.parts) == 2 and rel.parts[0] == "references"):
+                errors.append("unexpected file in skill: %s" % path)
     text = skill_md.read_text(encoding="utf-8")
     if len(text.splitlines()) > MAX_SKILL_LINES:
         errors.append("SKILL.md exceeds %d lines" % MAX_SKILL_LINES)
     errors += check_frontmatter(skill_dir, text)
-    refs_dir = skill_dir / "references"
     refs = sorted(refs_dir.glob("*.md")) if refs_dir.is_dir() else []
-    if refs_dir.is_dir() and any(p.is_dir() for p in refs_dir.iterdir()):
-        errors.append("references/ must be one level deep")
     for ref in refs:
-        if ref.name not in text:
+        pat = r"(?<![A-Za-z0-9._-])%s(?![A-Za-z0-9._-])" % re.escape(ref.name)
+        if not re.search(pat, text):
             errors.append("reference not listed in SKILL.md: %s" % ref.name)
-    for md in [skill_md] + refs:
+    all_mds = [p for p in sorted(skill_dir.rglob("*.md")) if not p.is_symlink() and p.is_file()]
+    for md in all_mds:
         errors += check_markdown_links(md, skill_dir)
         errors += check_plain_paths(md, skill_dir)
         if LINT_WORDS_RE.search(md.read_text(encoding="utf-8")):
@@ -147,9 +166,10 @@ def main(argv):
     errors = check_skill(skill_dir)
     for extra in argv[1:]:
         extra = Path(extra)
+        root = find_repo_root(extra)
         files = sorted(extra.rglob("*.md")) if extra.is_dir() else [extra]
         for md in files:
-            errors += check_markdown_links(md, Path.cwd())
+            errors += check_markdown_links(md, root)
     for err in errors:
         print("FAIL", err)
     print("%d problem(s)" % len(errors))

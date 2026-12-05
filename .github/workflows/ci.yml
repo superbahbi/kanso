@@ -41,7 +41,7 @@ jobs:
 
       - name: Skill structure, YAML frontmatter, links, and plain-text paths
         run: |
-          "$RUNNER_TEMP/venv/bin/python" -I tests/lint/check_skill.py skills/kanso README.md SECURITY.md tests examples
+          "$RUNNER_TEMP/venv/bin/python" -I tests/lint/check_skill.py skills/kanso README.md SECURITY.md CHANGELOG.md tests examples
 
       - name: Official Agent Skills reference validator
         run: |
@@ -59,5 +59,6 @@ jobs:
           for d in .claude/skills/kanso .agents/skills/kanso; do
             diff -r "$GITHUB_WORKSPACE/skills/kanso" "$d"
           done
-          # Nothing from examples/ or tests/ may be installed.
-          if find .claude .agents -path '*examples*' -o -path '*tests*' | grep -q .; then exit 1; fi
+          # Only skills/kanso/ may be installed under .claude/ and .agents/.
+          extra=$(find .claude .agents -type f | grep -Ev '^(\.claude|\.agents)/skills/kanso/' || true)
+          if [ -n "$extra" ]; then echo "Unexpected installed files:"; echo "$extra"; exit 1; fi

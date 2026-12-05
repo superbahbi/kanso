@@ -49,7 +49,7 @@ jobs:
         run: |
           set -eu
           fail=0
-          for f in $(find skills README.md SECURITY.md CHANGELOG.md examples -name '*.md'); do
+          for f in $(find skills README.md SECURITY.md CHANGELOG.md -name '*.md'); do
             dir=$(dirname "$f")
             for l in $(grep -oE '\]\([^)#]+' "$f" | sed 's/^](//' | grep -vE '^(https?:|mailto:)' || true); do
               [ -e "$dir/$l" ] || { echo "$f -> $l (missing)"; fail=1; }
@@ -83,4 +83,3 @@ jobs:
           for d in .claude/skills/kanso .agents/skills/kanso; do
             diff -r "$GITHUB_WORKSPACE/skills/kanso" "$d"
           done
-          if find .claude .agents -path '*examples*' | grep -q .; then exit 1; fi

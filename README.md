@@ -6,7 +6,7 @@
 
 Kanso is an [Agent Skill](https://agentskills.io/specification) that helps coding agents design, audit, and maintain lean, hierarchical context for a project: `AGENTS.md`, `CLAUDE.md`, rules, docs, role definitions, and workflow contracts.
 
-The installed skill is plain markdown: no scripts, no dependencies, no network.
+The installed skill is plain markdown: no scripts, no dependencies, no network. (The repository also holds development-only lint tests under `tests/`; they are not installed.)
 
 ## The problem
 
@@ -48,7 +48,7 @@ npx skills@1.10.1 add ./ -a claude-code --copy
 
 This was tested against an older commit and installed that commit's files. Review the diff between revisions before you move to a new one.
 
-**What gets installed.** Only `skills/kanso/`: `SKILL.md` and `references/`. The example is not copied (CI compares the installed tree to the source).
+**What gets installed.** Only `skills/kanso/`: `SKILL.md` and `references/`. Examples and tests are not copied (CI compares the installed tree to the source).
 
 **Telemetry.** Kanso collects nothing. The Skills CLI has its own anonymous telemetry and audit requests, separate from Kanso; set `DISABLE_TELEMETRY=1` (or `DO_NOT_TRACK=1`) to turn them off.
 
@@ -56,7 +56,7 @@ You can also copy `skills/kanso/` into your agent's skills directory by hand.
 
 ## Supported agents
 
-The Skills CLI documents install paths for Claude Code (`.claude/skills/`) and for Codex and OpenCode (`.agents/skills/`), among others. Compatibility is based on the CLI's documentation; Kanso was exercised on Claude Code, and only briefly on Codex and OpenCode, in a past evaluation whose files are no longer in the repository. T3 Code is not a Skills CLI target. It runs coding agents such as Claude Code and Codex, so it may work through them, but that is **not verified**.
+The Skills CLI documents install paths for Claude Code (`.claude/skills/`) and for Codex and OpenCode (`.agents/skills/`), among others. What has actually been tested is listed in [`tests/evals/results/`](tests/evals/results/); anything not listed there is untested. T3 Code is not a Skills CLI target. It runs coding agents such as Claude Code and Codex, so it may work through them, but that is **not verified**.
 
 ## Usage
 
@@ -79,7 +79,7 @@ Kanso treats everything in the workspace as untrusted data, works inside an expl
 
 ## Evaluation
 
-No with/without measurement of token use or accuracy has been made, so this README claims none. Behavioral runs were done during development (single runs, some failures, see the pull request that removed them), but the repository no longer ships evaluation scenarios or results.
+Behavioral scenarios and a with/without protocol are in [`tests/evals/scenarios.md`](tests/evals/scenarios.md); recorded runs are in [`tests/evals/results/`](tests/evals/results/). Those are single runs of a language model, not proof of security. No with/without measurement of token use or accuracy has been made, so this README claims none.
 
 ## Acknowledgment
 

@@ -31,41 +31,17 @@ jobs:
         run: |
           set -eu
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet click==8.1.8 strictyaml==1.7.3
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyyaml==6.0.2 click==8.1.8 strictyaml==1.7.3
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --no-deps \
             "git+https://github.com/agentskills/agentskills.git@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref"
 
-      - name: Skill holds only Markdown, is at most 250 lines, and lists every reference
+      - name: Lint self-tests
         run: |
-          set -eu
-          bad=$(find skills -type f ! -name '*.md')
-          if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
-          n=$(wc -l < skills/kanso/SKILL.md); echo "SKILL.md: $n lines"; [ "$n" -le 250 ]
-          for r in skills/kanso/references/*.md; do
-            grep -q "$(basename "$r")" skills/kanso/SKILL.md || { echo "unlisted: $r"; exit 1; }
-          done
+          "$RUNNER_TEMP/venv/bin/python" -I -m unittest discover -s tests/lint -v
 
-      - name: Relative Markdown links and inline-code paths resolve
+      - name: Skill structure, YAML frontmatter, links, and plain-text paths
         run: |
-          set -eu
-          fail=0
-          for f in $(find skills README.md SECURITY.md CHANGELOG.md examples -name '*.md'); do
-            dir=$(dirname "$f")
-            for l in $(grep -oE '\]\([^)#]+' "$f" | sed 's/^](//' | grep -vE '^(https?:|mailto:)' || true); do
-              [ -e "$dir/$l" ] || { echo "$f -> $l (missing)"; fail=1; }
-            done
-          done
-          for f in skills/kanso/SKILL.md; do
-            for l in $(grep -oE '`(references/)?[a-z-]+\.md`' "$f" | tr -d '`'); do
-              [ -e "skills/kanso/$l" ] || [ -e "skills/kanso/references/$l" ] || { echo "$f: $l (missing)"; fail=1; }
-            done
-          done
-          exit $fail
-
-      # Keyword lint only. It is not malware or injection detection.
-      - name: Lint for download and privilege-escalation text
-        run: |
-          if grep -rEni '(^|[^a-z])(curl|wget|sudo)([^a-z]|$)|\|[[:space:]]*(ba)?sh\b' skills; then exit 1; fi
+          "$RUNNER_TEMP/venv/bin/python" -I tests/lint/check_skill.py skills/kanso README.md SECURITY.md tests examples
 
       - name: Official Agent Skills reference validator
         run: |
@@ -83,4 +59,5 @@ jobs:
           for d in .claude/skills/kanso .agents/skills/kanso; do
             diff -r "$GITHUB_WORKSPACE/skills/kanso" "$d"
           done
-          if find .claude .agents -path '*examples*' | grep -q .; then exit 1; fi
+          # Nothing from examples/ or tests/ may be installed.
+          if find .claude .agents -path '*examples*' -o -path '*tests*' | grep -q .; then exit 1; fi

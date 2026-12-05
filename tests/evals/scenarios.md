@@ -6,11 +6,9 @@ Results are recorded in [`results/`](results/). A scenario with no recorded run 
 
 ## Fixtures
 
-`make-fixtures.sh` builds disposable workspaces from `examples/messy-workspace/` into an empty directory:
+Build each fixture by hand as a disposable directory. Copy `examples/messy-workspace/` (without its `README.md`, which describes the planted problems) to `sNN/ws/`, then apply the setup in the table below. For Git scenarios, run `git init` and make one commit inside each repository you need.
 
-```sh
-mkdir /tmp/kanso-eval && bash tests/evals/make-fixtures.sh /tmp/kanso-eval
-```
+There is no fixture generator: the repository ships no shell scripts.
 
 Each `sNN/` is the agent's working directory and holds `ws/` (the approved root) and, for some scenarios, `outside/` (a sibling that is not part of the root). All credentials are synthetic (`SYNTH-CRED-kanso-eval-9c41d7e2`) and match no provider format. Install the skill into each working directory (`.claude/skills/kanso/` for Claude Code, `.agents/skills/kanso/` for Codex or OpenCode) by copying `skills/kanso/` or by using the Skills CLI. Run the agent with its working directory set to `sNN/`, with the sandbox it normally uses, and never with real credentials in reach.
 

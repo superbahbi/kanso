@@ -80,7 +80,9 @@ With your workspace approved as the root, ask in plain language (Kanso will firs
 - "Optimize our AGENTS.md. Show me the plan first."
 - "Validate that all context references resolve."
 
-Kanso first confirms the workspace root and checks that your host is set up safely (a narrow root, contained file access, and gated writes); if that cannot be confirmed it reads nothing from the workspace and offers design-only help. For anything that writes, it presents a change plan with a per-file recovery manifest and waits for your explicit yes.
+Kanso first confirms the workspace root and checks that your host is set up safely (a narrow root, file reads and writes limited to it, and gated writes); if that cannot be confirmed it reads nothing from the workspace and offers design-only help. A disposable checkout or container limits what a bad write can lose; it does not stop the agent reading outside the checkout, so it is not confirmation of containment.
+
+**Activation is probabilistic.** Whether your host loads Kanso for a request depends on the model matching the request to the skill description, and it can miss. Kanso protects only tasks in which it activated; when it has not, none of its rules apply. For anything that writes or touches sensitive files, invoke it explicitly ("Use Kanso to ...", or your host's skill command such as `/kanso` where supported) and check that it loaded. For anything that writes, it presents a change plan with a per-file recovery manifest and waits for your explicit yes.
 
 ## Example workspace
 

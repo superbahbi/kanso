@@ -8,7 +8,7 @@ For each rule, paragraph, or file in agent-facing context, assign one class:
 
 | Class | Meaning | Action |
 |---|---|---|
-| **Derivable** | Already represented by source, config, or manifests (directory layout, dependency lists, obvious naming) | Delete from docs |
+| **Derivable** | Already represented by source, config, or manifests (directory layout, dependency lists, obvious naming) | Decide by cost and benefit: delete if cheap to rediscover and hard to get wrong; keep a one-line pointer if it saves many reads or prevents a likely mistake. Give the reason |
 | **Enforceable** | Can be checked by a tool (formatter, linter, type check, test, CI job, pre-commit hook, schema) | Recommend the check; keep one line pointing to it |
 | **Judgment** | Needs reasoning (trade-offs, product intent, "why we avoid X") | Keep, shorten, add the reason |
 | **Stale** | Refers to missing files, removed tools, old decisions | Remove or update; cite the evidence |

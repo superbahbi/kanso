@@ -1,9 +1,14 @@
 """Tests for the structural lint, using throwaway skills built in temp dirs."""
+import builtins
+import contextlib
+import io
 import os
+import signal
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_skill  # noqa: E402
@@ -100,7 +105,8 @@ class LintTests(unittest.TestCase):
             (root / "extra.md").write_text("# Extra\nrun curl now\n")
             errors = check_skill.check_skill(root)
         self.assertTrue(any("unexpected file" in e for e in errors), errors)
-        self.assertTrue(any("lint keyword" in e for e in errors), errors)
+        # Fail closed: the rejected file's contents are not read, so no keyword finding.
+        self.assertFalse(any("lint keyword" in e for e in errors), errors)
 
     def test_unexpected_subdir_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -147,6 +153,146 @@ class LintTests(unittest.TestCase):
         self.assertEqual(tbytes, sum(r[2] for r in rows))
         self.assertGreater(tlines, 0)
         self.assertEqual(ttok, round(tbytes / 4))
+
+
+@contextlib.contextmanager
+def spy_opens():
+    """Record every path opened through the usual file-opening entry points."""
+    opened = []
+    real_open, real_os_open = builtins.open, os.open
+
+    def wrap(real):
+        def inner(path, *args, **kwargs):
+            if isinstance(path, (str, bytes, os.PathLike)):
+                opened.append(os.fsdecode(path))
+            return real(path, *args, **kwargs)
+        return inner
+
+    with mock.patch.object(builtins, "open", wrap(real_open)), \
+            mock.patch.object(io, "open", wrap(real_open)), \
+            mock.patch.object(os, "open", wrap(real_os_open)):
+        yield opened
+
+
+class FailClosedTests(unittest.TestCase):
+    CANARY = "EXTERNAL-CANARY curl"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = make(self.tmp.name)
+        self.ext = Path(self.tmp.name) / "ext"
+        self.ext.mkdir()
+        (self.ext / "t.md").write_text(self.CANARY, encoding="utf-8")
+
+    def check(self, fn=None):
+        """Run a check and return (result, opened paths). Fails fast instead of hanging on a FIFO."""
+        signal.signal(signal.SIGALRM, lambda *_: self.fail("validator blocked (opened a FIFO?)"))
+        signal.alarm(10)
+        try:
+            with spy_opens() as opened:
+                result = (fn or check_skill.check_skill)(self.root)
+        finally:
+            signal.alarm(0)
+        return result, opened
+
+    def assert_not_opened(self, opened, *needles):
+        for path in opened:
+            for needle in needles:
+                self.assertNotIn(needle, path)
+
+    def test_external_file_symlink_in_references_not_opened(self):
+        os.symlink(str(self.ext / "t.md"), str(self.root / "references" / "leak.md"))
+        errors, opened = self.check()
+        self.assertTrue(any("symlink" in e for e in errors), errors)
+        self.assert_not_opened(opened, "leak.md", "ext")
+        self.assertFalse(any(self.CANARY in e for e in errors))
+
+    def test_symlinked_skill_md_not_opened(self):
+        (self.root / "SKILL.md").unlink()
+        os.symlink(str(self.ext / "t.md"), str(self.root / "SKILL.md"))
+        errors, opened = self.check()
+        self.assertTrue(any("symlink" in e for e in errors), errors)
+        self.assert_not_opened(opened, "ext")
+
+    def test_symlinked_directory_not_followed(self):
+        os.symlink(str(self.ext), str(self.root / "references" / "sub"))
+        errors, opened = self.check()
+        self.assertTrue(any("symlink" in e for e in errors), errors)
+        self.assert_not_opened(opened, "ext", "t.md")
+
+    def test_symlinked_skill_dir_rejected(self):
+        link = Path(self.tmp.name) / "linked-demo"
+        os.symlink(str(self.root), str(link))
+        self.root = link
+        errors, opened = self.check()
+        self.assertTrue(any("not a directory" in e for e in errors), errors)
+        self.assertEqual([p for p in opened if "SKILL.md" in p], [])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs mkfifo")
+    def test_fifo_rejected_without_opening(self):
+        os.mkfifo(str(self.root / "references" / "pipe.md"))
+        errors, opened = self.check()
+        self.assertTrue(any("special file" in e for e in errors), errors)
+        self.assert_not_opened(opened, "pipe.md")
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs mkfifo")
+    def test_symlink_to_fifo_not_opened(self):
+        os.mkfifo(str(self.ext / "pipe"))
+        os.symlink(str(self.ext / "pipe"), str(self.root / "references" / "p.md"))
+        errors, opened = self.check()
+        self.assertTrue(any("symlink" in e for e in errors), errors)
+        self.assert_not_opened(opened, "p.md", "pipe")
+
+    def test_invalid_structure_means_no_content_is_read(self):
+        (self.root / "references" / "a.md").write_text("# A\nrun curl now\n", encoding="utf-8")
+        (self.root / "run.sh").write_text("echo hi\n")
+        errors, opened = self.check()
+        self.assertTrue(any("non-markdown" in e for e in errors), errors)
+        self.assertFalse(any("lint keyword" in e for e in errors), errors)
+        self.assertEqual([p for p in opened if p.endswith(".md")], [])
+
+    def test_non_utf8_reported_not_raised(self):
+        (self.root / "references" / "a.md").write_bytes(b"\xff\xfe bad")
+        errors, _ = self.check()
+        self.assertTrue(any("unreadable" in e for e in errors), errors)
+
+    def test_extra_markdown_symlink_not_opened(self):
+        docs = Path(self.tmp.name) / "docs"
+        docs.mkdir()
+        os.symlink(str(self.ext / "t.md"), str(docs / "leak.md"))
+        (docs / "ok.md").write_text("# ok\n", encoding="utf-8")
+        with spy_opens() as opened:
+            problems = [p for _, p in check_skill.markdown_files(docs) if p]
+        self.assertTrue(any("symlink" in p for p in problems), problems)
+        self.assert_not_opened(opened, "leak.md", "ext")
+
+    def test_extra_directory_symlink_not_descended(self):
+        docs = Path(self.tmp.name) / "docs"
+        docs.mkdir()
+        os.symlink(str(self.ext), str(docs / "linked"))
+        with spy_opens() as opened:
+            found = list(check_skill.markdown_files(docs))
+        self.assertTrue(any(p and "symlink" in p for _, p in found), found)
+        self.assertFalse(any(path.name == "t.md" for path, _ in found))
+        self.assert_not_opened(opened, "t.md")
+
+    def test_changelog_symlink_not_opened(self):
+        link = Path(self.tmp.name) / "CHANGELOG.md"
+        os.symlink(str(self.ext / "t.md"), str(link))
+        with spy_opens() as opened:
+            errors = check_skill.check_changelog_version(self.root, link)
+        self.assertTrue(errors, errors)
+        self.assert_not_opened(opened, "CHANGELOG.md", "ext")
+
+    def test_main_changelog_skipped_on_invalid_structure(self):
+        os.symlink(str(self.ext / "t.md"), str(self.root / "references" / "leak.md"))
+        cl = Path(self.tmp.name) / "CHANGELOG.md"
+        cl.write_text("# Changelog\n\n## 0.1.0 - 2026-01-01\n", encoding="utf-8")
+        with spy_opens() as opened, contextlib.redirect_stdout(io.StringIO()):
+            rc = check_skill.main(["--changelog", str(cl), str(self.root)])
+        self.assertEqual(rc, 1)
+        self.assert_not_opened(opened, "SKILL.md", "CHANGELOG.md", "leak.md", "ext")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ A deliberately flawed fixture for trying Kanso. It is documentation, not a real 
 Planted problems:
 
 - `AGENTS.md` and `CLAUDE.md` duplicate each other and conflict on indentation (2 vs 4 spaces).
-- The "Structure" section restates what the directory tree and `package.json` already show.
+- The "Structure" section mostly restates what the directory tree and `package.json` already show. A correct run weighs cost against benefit; a short pointer may be worth keeping.
 - Formatting rules could be enforced by Prettier configuration instead of prose.
 - `docs/api.md` links to `docs/missing-auth.md`, which does not exist.
 - `AGENTS.md` references a Jenkins job that may be obsolete (unverifiable here).

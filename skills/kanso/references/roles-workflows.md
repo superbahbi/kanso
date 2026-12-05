@@ -15,7 +15,7 @@ Keep each role to roughly 30 lines. The first seven fields are required; `Must n
 **Outputs:** <files or artifacts produced, with paths>
 **Done when:** <observable completion criteria>
 **Validate:** <checks to run or evidence to show; prefer existing tests/lint/CI>
-**Hand off to:** <next role/stage> when <condition>. Escalate to the user when <condition>.
+**Hand off to:** <next role/stage> when <condition>, or "none (terminal)". Escalate to the user when <condition>.
 **Must not (optional):** <boundaries, e.g. does not edit tests, does not merge>
 ```
 
@@ -32,7 +32,7 @@ One file per stage, or one section per stage in a single workflow file.
 **Process:** <short ordered steps, judgment points only>
 **Outputs:** <paths written>
 **Done when:** <checks that decide pass/fail>
-**Handoff:** <next stage> | stop and ask the user if <condition>
+**Handoff:** <next stage> when <condition>, or "none (terminal)" | stop and ask the user if <condition>
 ```
 
 Rules:
@@ -61,7 +61,7 @@ done_when: "review file lists findings or states none; tests pass"
 next: testing
 ```
 
-Keep keys identical across stages. Do not add fields no one reads.
+Keys map to the stage fields: `needs` = Inputs, `produces` = Outputs, `done_when` = Done when, `next` = Handoff. Keep keys identical across stages. Do not add fields no one reads.
 
 ## Diagrams (paths and names only)
 
@@ -91,7 +91,7 @@ Never place document bodies, secrets, or quotes in node labels.
 - Every stage has all five stage fields (inputs, process, outputs, done when, handoff).
 - Every stage's inputs are produced somewhere or exist already.
 - No stage is unreachable; no unintended cycle.
-- Every handoff names its trigger condition.
+- Every handoff names its trigger condition or is marked terminal.
 - Each role loads only what it needs.
 
 ## Anti-patterns to avoid

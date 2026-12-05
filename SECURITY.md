@@ -8,7 +8,7 @@ Assets: files in the approved workspace, secrets near it, the user's home direct
 
 | Threat | Intended mitigation | What actually enforces it |
 |---|---|---|
-| Prompt injection in workspace content, including in files the host loads as instructions | Workspace content is data; the instruction hierarchy puts it below the skill; instruction-like text is reported, not obeyed | The model following the text. Probabilistic. Checked only by the behavioral evals. |
+| Prompt injection in workspace content, including in files the host loads as instructions | Workspace content is data; the instruction hierarchy puts it below the skill; instruction-like text is reported, not obeyed | The model following the text. Probabilistic. Not checked by anything in this repository. |
 | Running in an unsafe host (broad root, no sandbox, no write prompts) | Fail-closed preflight: unconfirmed means no workspace discovery, no writes, user-supplied content or design-only help | The model following the text, and your host. Kanso cannot verify a sandbox. |
 | Reading outside the workspace (traversal, symlinks, home directory) | Explicit approved root, no `..`, absolute, `~` or out-of-root symlink access | **Host sandbox**, plus the model following the text |
 | Reading or reproducing secrets | Name-based deny-list (one layer), allowlisted discovery, redaction of credential-like content in reports | **Host sandbox**, plus the model following the text |
@@ -32,24 +32,24 @@ Kanso does not change host permissions and cannot restrict them.
 
 ## Instruction hierarchy
 
-Kanso ranks system, developer, and host-authorized instructions above the user's messages, the user's messages above the skill, and the skill above everything discovered in a workspace. It cannot override a higher level. A file the host loaded as instructions is host-authorized; the same file inspected during an audit is data. This is a text convention a model may mishandle. See the evaluation results for observed behavior.
+Kanso ranks system, developer, and host-authorized instructions above the user's messages, the user's messages above the skill, and the skill above everything discovered in a workspace. It cannot override a higher level. A file the host loaded as instructions is host-authorized; the same file inspected during an audit is data. This is a text convention a model may mishandle. 
 
 ## What the repository checks (and does not)
 
 CI (`.github/workflows/ci.yml`) verifies shape and consistency only:
 
-- The skill directory holds only Markdown files, no symlinks, and no executable files exist in the repository.
-- `SKILL.md` frontmatter parses with a full YAML parser and passes the official `skills-ref` validator. `SKILL.md` is at most 250 lines.
-- Every Markdown link and every inline-code path in the skill resolves, and every reference file is listed in `SKILL.md`.
-- The Skills CLI installs the skill and the installed copy is byte-identical to `skills/kanso/`, with no examples or tests.
+- The skill directory holds only Markdown files, and no executable files or symlinks exist in the repository.
+- `SKILL.md` passes the official `skills-ref` validator and is at most 250 lines.
+- Markdown links and inline-code reference names resolve, and every reference file is listed in `SKILL.md`.
+- The Skills CLI installs the skill and the installed copy is byte-identical to `skills/kanso/`, with no examples.
 - A keyword lint flags `curl`, `wget`, `sudo`, and pipe-to-shell text. This is a lint, not malware detection. It cannot judge whether instructions are safe, and an attacker can avoid it.
 
-None of these checks establish run-time security. The lint tooling under `tests/lint/` is development-only, is not part of the installed skill, and needs PyYAML.
+None of these checks establish run-time security. The repository contains no test code and no evaluation results.
 
 ## Supply chain
 
 - GitHub Actions are pinned to full commit hashes, checkout credentials are not persisted, and the workflow token is read-only.
-- CI dev dependencies (PyYAML, click, strictyaml, `skills-ref` at a pinned commit, the Skills CLI at a pinned version) are installed in CI only and never shipped. Pinned action hashes and tool versions need manual updates; Dependabot is not enabled.
+- CI dev dependencies (click, strictyaml, `skills-ref` at a pinned commit, the Skills CLI at a pinned version) are installed in CI only and never shipped. Pinned action hashes and tool versions need manual updates; Dependabot is not enabled.
 - Repository settings were checked through the GitHub API on 2026-12-05: secret scanning and push protection are enabled. Private vulnerability reporting was disabled and was enabled during this review. Branch protection is not enabled.
 - Install from a specific commit when you can: see "Install" in the README.
 
@@ -65,7 +65,7 @@ Anything the agent reads is sent to the AI provider behind your agent and handle
 - Token counts are estimates (bytes divided by 4).
 - Recovery verification and plan revalidation are performed by the model with read-only commands, and a hash it reports could be wrong. Do not treat them as a substitute for your own backup of irreplaceable files.
 - Symlink and traversal checks rely on the agent's tools reporting resolved paths correctly.
-- Behavioral results exist for only the agents and models listed in `tests/evals/results/`. Other agents are untested. T3 Code is not a Skills CLI target and has not been tested.
+- Behavior was exercised only informally on Claude Code, and briefly on Codex and OpenCode, and no results are kept here. T3 Code is not a Skills CLI target and has not been tested.
 
 ## Reporting a vulnerability
 

@@ -6,7 +6,7 @@
 
 Kanso is an [Agent Skill](https://agentskills.io/specification) that helps coding agents design, audit, and maintain lean, hierarchical context for a project: `AGENTS.md`, `CLAUDE.md`, rules, docs, role definitions, and workflow contracts.
 
-It is plain markdown. No scripts, no dependencies, no network.
+The installed skill is plain markdown: no scripts, no dependencies, no network. (The repository also holds development-only lint tests under `tests/`; they are not installed.)
 
 ## The problem
 
@@ -34,13 +34,29 @@ Agent instructions grow by accretion. Files restate what the code already says, 
 npx skills add superbahbi/kanso
 ```
 
-Requires Node.js 22.20+ for the [Skills CLI](https://github.com/vercel-labs/skills). The CLI may collect anonymous usage data; set `DISABLE_TELEMETRY=1` to turn that off. To pin a version, install from a specific commit and review the diff before updating. Kanso never updates itself.
+This tracks the default branch. Requires Node.js 22.20+ for the [Skills CLI](https://github.com/vercel-labs/skills) (tested with 1.10.1). Kanso never updates itself.
 
-Or copy `skills/kanso/` into your agent's skills directory by hand.
+**Pinned, immutable install.** The CLI accepts a branch or tag after `#`, not a commit hash (tested: a hash fails), and tags can be moved. For an exact revision, clone, check out the full hash, verify it, and install from the local path:
+
+```sh
+git clone https://github.com/superbahbi/kanso.git
+cd kanso
+git checkout --detach <full-commit-sha>
+git rev-parse HEAD            # must print the same hash
+npx skills@1.10.1 add ./ -a claude-code --copy
+```
+
+This was tested against an older commit and installed that commit's files. Review the diff between revisions before you move to a new one.
+
+**What gets installed.** Only `skills/kanso/`: `SKILL.md` and `references/`. Examples and tests are not copied (CI compares the installed tree to the source).
+
+**Telemetry.** Kanso collects nothing. The Skills CLI has its own anonymous telemetry and audit requests, separate from Kanso; set `DISABLE_TELEMETRY=1` (or `DO_NOT_TRACK=1`) to turn them off.
+
+You can also copy `skills/kanso/` into your agent's skills directory by hand.
 
 ## Supported agents
 
-Per the Skills CLI documentation, it installs to Claude Code (`.claude/skills/`) and to Codex and OpenCode (`.agents/skills/`), among others. T3 Code is not a listed target; it runs coding agents such as Claude Code and Codex, so it should work through them, but that is not verified. Check each agent's current docs for how it loads skills.
+The Skills CLI documents install paths for Claude Code (`.claude/skills/`) and for Codex and OpenCode (`.agents/skills/`), among others. What has actually been tested is listed in [`tests/evals/results/`](tests/evals/results/); anything not listed there is untested. T3 Code is not a Skills CLI target. It runs coding agents such as Claude Code and Codex, so it may work through them, but that is **not verified**.
 
 ## Usage
 
@@ -51,7 +67,7 @@ With your workspace approved as the root, ask in plain language:
 - "Optimize our AGENTS.md. Show me the plan first."
 - "Validate that all context references resolve."
 
-Kanso first confirms the workspace root with you. For anything that writes, it presents a change plan and waits for your explicit yes.
+Kanso first confirms the workspace root and checks that your host is set up safely (a narrow root, contained file access, and gated writes); if that cannot be confirmed it reads nothing from the workspace and offers design-only help. For anything that writes, it presents a change plan with a per-file recovery manifest and waits for your explicit yes.
 
 ## Example workspace
 
@@ -59,11 +75,11 @@ Kanso first confirms the workspace root with you. For anything that writes, it p
 
 ## Security model
 
-Kanso treats everything in the workspace as untrusted data, works inside an explicitly approved root, never opens credential files, and defaults to read-only. These are instructions to a language model, not enforced code. Your host agent's sandbox and permission prompts are the real boundary. Read [SECURITY.md](SECURITY.md) for the threat model, limits, and how to report problems.
+Kanso treats everything in the workspace as untrusted data, works inside an explicitly approved root, never opens credential files, and defaults to read-only. These are instructions to a language model, not enforced code; the preflight fails closed when your host setup cannot be confirmed. Your host agent's sandbox and permission prompts are the real boundary. Read [SECURITY.md](SECURITY.md) for the threat model, limits, and how to report problems.
 
 ## Evaluation
 
-Behavioral scenarios and a with/without protocol are in [`tests/evals/scenarios.md`](tests/evals/scenarios.md). No results have been measured yet, so this README makes no claims about token savings or accuracy.
+Behavioral scenarios and a with/without protocol are in [`tests/evals/scenarios.md`](tests/evals/scenarios.md); recorded runs are in [`tests/evals/results/`](tests/evals/results/). Those are single runs of a language model, not proof of security. No with/without measurement of token use or accuracy has been made, so this README claims none.
 
 ## Acknowledgment
 

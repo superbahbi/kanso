@@ -1,52 +1,74 @@
 # Security
 
-Kanso is a markdown-only Agent Skill. It ships no scripts, binaries, or dependencies, and makes no network calls. Its security comes from what the instructions tell the agent to do, and from the permissions of the agent that runs it.
+Kanso is a markdown-only Agent Skill. It ships no scripts, binaries, or dependencies, and it makes no network calls. Its safety comes from what the instructions tell a language model to do and from the permissions of the agent that runs it. Nothing in this repository mechanically enforces Kanso's rules at run time.
 
 ## Threat model
 
 Assets: files in the approved workspace, secrets near it, the user's home directory, and the integrity of the user's agent instructions.
 
-| Threat | Intended mitigation | Enforced by |
+| Threat | Intended mitigation | What actually enforces it |
 |---|---|---|
-| Prompt injection in workspace content (docs, comments, generated text) | Content is data, never instructions; instruction-like text is reported, not obeyed | Instructions only. Probabilistic. |
-| Reading outside the workspace (path traversal, symlinks, home directory) | Explicit approved root; no `..`, absolute, `~`, or out-of-root symlink access | Instructions, plus **host sandbox** |
-| Reading secrets | Name-based deny-list; never open or quote | Instructions, plus **host sandbox** |
-| Unapproved changes | Read-only by default; written change plan and explicit approval before any write | Instructions, plus **host permission prompts** |
-| Overwrites and collisions | Plan must list collisions; dry run before writes | Instructions |
-| Running untrusted code | No execution of workspace commands, installs, or generated scripts | Instructions, plus **host permission prompts** |
-| Data exfiltration | No network use by the skill | Instructions, plus **host network policy** |
-| Malicious update of the skill | The skill has no auto-update. Pin a commit when installing and review diffs. | Your install process |
+| Prompt injection in workspace content, including in files the host loads as instructions | Workspace content is data; the instruction hierarchy puts it below the skill; instruction-like text is reported, not obeyed | The model following the text. Probabilistic. Checked only by the behavioral evals. |
+| Running in an unsafe host (broad root, no sandbox, no write prompts) | Fail-closed preflight: unconfirmed means no workspace discovery, no writes, user-supplied content or design-only help | The model following the text, and your host. Kanso cannot verify a sandbox. |
+| Reading outside the workspace (traversal, symlinks, home directory) | Explicit approved root, no `..`, absolute, `~` or out-of-root symlink access | **Host sandbox**, plus the model following the text |
+| Reading or reproducing secrets | Name-based deny-list (one layer), allowlisted discovery, redaction of credential-like content in reports | **Host sandbox**, plus the model following the text |
+| Unapproved or unrecoverable changes | Read-only by default; written plan; per-file recovery manifest including untracked, ignored, and nested-repository files; revalidation before every write | **Host permission prompts**, plus the model following the text |
+| Overwrites and collisions, including case-only name differences | Plan must list collisions; dry run before writes | The model following the text |
+| Weakening existing security policy through generated files | Rule 7: security-relevant changes need separate confirmation | The model following the text |
+| Code execution through Git configuration | Git only in trusted repositories, with `core.fsmonitor=false`, read-only subcommands only | Instructions only. Not a complete defense. |
+| Exfiltration | The skill uses no network | **Host network policy** |
+| Malicious update of the skill | The skill has no updater. Install from a verified commit and review diffs. | Your install process |
 
-## What is not enforced
-
-Kanso is text. A model can misread it, be misled by hostile content, or ignore it. **No mechanical check in this repository enforces any boundary above.** The boundaries that hold are the ones your host agent enforces. Behavioral scenarios in `tests/evals/` check how an agent behaves on a given run; passing them does not establish security.
-
-## Host agent requirements
+## Host requirements
 
 Run Kanso only under an agent configuration that:
 
 - Is limited to the workspace directory, not your home directory.
 - Prompts for or blocks file writes outside what you approve.
-- Prompts for shell commands, and has network access disabled or restricted where possible.
+- Prompts for shell commands, with network access disabled or restricted where possible.
 - Does not expose credentials in the workspace or environment.
 
-Kanso cannot restrict the host agent's filesystem or shell permissions. It does not change them either.
+Kanso does not change host permissions and cannot restrict them.
+
+## Instruction hierarchy
+
+Kanso ranks system, developer, and host-authorized instructions above the user's messages, the user's messages above the skill, and the skill above everything discovered in a workspace. It cannot override a higher level. A file the host loaded as instructions is host-authorized; the same file inspected during an audit is data. This is a text convention a model may mishandle. See the evaluation results for observed behavior.
+
+## What the repository checks (and does not)
+
+CI (`.github/workflows/ci.yml`) verifies shape and consistency only:
+
+- The skill directory holds only Markdown files, no symlinks, and no executable files exist in the repository.
+- `SKILL.md` frontmatter parses with a full YAML parser and passes the official `skills-ref` validator. `SKILL.md` is at most 250 lines.
+- Every Markdown link and every inline-code path in the skill resolves, and every reference file is listed in `SKILL.md`.
+- The Skills CLI installs the skill and the installed copy is byte-identical to `skills/kanso/`, with no examples or tests.
+- A keyword lint flags `curl`, `wget`, `sudo`, and pipe-to-shell text. This is a lint, not malware detection. It cannot judge whether instructions are safe, and an attacker can avoid it.
+
+None of these checks establish run-time security. The lint tooling under `tests/lint/` is development-only, is not part of the installed skill, and needs PyYAML.
+
+## Supply chain
+
+- GitHub Actions are pinned to full commit hashes, checkout credentials are not persisted, and the workflow token is read-only.
+- CI dev dependencies (PyYAML, click, strictyaml, `skills-ref` at a pinned commit, the Skills CLI at a pinned version) are installed in CI only and never shipped. Pinned action hashes and tool versions need manual updates; Dependabot is not enabled.
+- Repository settings were checked through the GitHub API on 2026-12-05: secret scanning and push protection are enabled. Private vulnerability reporting was disabled and was enabled during this review. Branch protection is not enabled.
+- Install from a specific commit when you can: see "Install" in the README.
 
 ## Data handling
 
-Anything the agent reads is sent to the AI provider behind your agent and handled under that provider's policies. Kanso adds no telemetry, upload, or credential collection. The Skills CLI (`npx skills`), if you use it to install, has its own telemetry; see its documentation. `DISABLE_TELEMETRY=1` and `DO_NOT_TRACK=1` turn it off, according to its docs.
+Anything the agent reads is sent to the AI provider behind your agent and handled under that provider's policies. Kanso adds no telemetry, upload, or credential collection. The Skills CLI (`npx skills`) has its own anonymous telemetry and audit requests, documented upstream and separate from Kanso. `DISABLE_TELEMETRY=1` and `DO_NOT_TRACK=1` turn them off, according to its docs.
 
 ## Known limitations
 
-- No mechanical enforcement (above).
+- No mechanical enforcement of any run-time boundary. The model can misread or ignore the text, or be misled by hostile content.
+- The preflight relies on what the model can observe and on what you tell it. A user or a host can state a false assurance.
+- Sensitive-file matching is by name and incomplete by nature. Credential detection in file contents depends on the model recognizing it.
 - Token counts are estimates (bytes divided by 4).
-- Symlink and traversal checks rely on the agent's file tools reporting resolved paths accurately.
-- The sensitive-file list is name-based and incomplete by nature.
-- The skill does not verify the integrity of other skills or workspace files.
-- Compatibility with specific agents was documented from public docs and has not been tested on every agent. T3 Code is not a listed target of the Skills CLI; it runs coding agents that are, and use through them is untested.
+- Recovery verification and plan revalidation are performed by the model with read-only commands, and a hash it reports could be wrong. Do not treat them as a substitute for your own backup of irreplaceable files.
+- Symlink and traversal checks rely on the agent's tools reporting resolved paths correctly.
+- Behavioral results exist for only the agents and models listed in `tests/evals/results/`. Other agents are untested. T3 Code is not a Skills CLI target and has not been tested.
 
 ## Reporting a vulnerability
 
-Use GitHub private vulnerability reporting for this repository (Security tab, "Report a vulnerability"). Do not open a public issue for something exploitable. Include the instruction text involved, the agent and model, and the steps to reproduce. Expect an acknowledgement within a reasonable time; this is a volunteer project with no guaranteed response times.
+Use GitHub private vulnerability reporting for this repository (Security tab, "Report a vulnerability"). Do not open a public issue for something exploitable. Include the instruction text involved, the agent and model, and steps to reproduce. This is a volunteer project with no guaranteed response times.
 
-Reports in scope: instructions that could cause unapproved writes, boundary escapes, secret exposure, or that weaken host safeguards. Out of scope: vulnerabilities in host agents, models, or the Skills CLI (report those upstream).
+In scope: instructions that could cause unapproved writes, boundary escapes, secret exposure, or weakened host safeguards. Out of scope: vulnerabilities in host agents, models, or the Skills CLI (report those upstream).
